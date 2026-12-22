@@ -286,23 +286,21 @@ struct AntigravityProviderTests {
         let provider = AntigravityProvider(
             locateExecutable: { "/opt/homebrew/bin/agy" },
             locateStatusFile: { nil },
-            readPlan: { _ in "Google AI Pro" },
             runner: runner
         )
         #expect(provider.detect() == .detected(source: "/opt/homebrew/bin/agy"))
         let snapshot = try await provider.fetchUsage()
         #expect(snapshot.serviceID == .antigravity)
         #expect(snapshot.remainingPercent == 80)
-        #expect(snapshot.planName == "Pro")
+        #expect(snapshot.planName == nil)
     }
 
-    @Test @MainActor func explicitUsageTierSkipsSupplementalLookup() async throws {
+    @Test @MainActor func explicitUsageTierPreservesPlanName() async throws {
         let runner = StubCommandRunner { _, _ in
             CommandOutput(exitCode: 0, stdout: Data(#"{"plan_tier":"Google AI Ultra","quota":{}}"#.utf8))
         }
         let provider = AntigravityProvider(
             locateExecutable: { "/agy" },
-            readPlan: { _ in Issue.record("Unexpected plan lookup"); return nil },
             runner: runner
         )
         let snapshot = try await provider.fetchUsage()
@@ -315,7 +313,6 @@ struct AntigravityProviderTests {
         }
         let provider = AntigravityProvider(
             locateExecutable: { "/agy" },
-            readPlan: { _ in throw CommandRunnerError.timedOut },
             runner: runner
         )
         let snapshot = try await provider.fetchUsage()
