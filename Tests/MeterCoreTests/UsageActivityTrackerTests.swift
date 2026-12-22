@@ -91,6 +91,23 @@ struct UsageActivityTrackerTests {
         #expect(state.lastActivityAt == origin)
     }
 
+    @Test @MainActor func codexFractionalDropUpdatesActivityWithoutChangingRoundedPercent() throws {
+        let state = ServiceState(descriptor: .codex)
+        let first = Data("""
+        {"rateLimits":{"primary":{"usedPercent":15.2,"windowDurationMins":10080}}}
+        """.utf8)
+        let second = Data("""
+        {"rateLimits":{"primary":{"usedPercent":15.4,"windowDurationMins":10080}}}
+        """.utf8)
+        state.succeed(try CodexUsage.decode(first).toSnapshot(), now: origin)
+        #expect(state.menuBarValue == "84%")
+        #expect(state.lastActivityAt == nil)
+        let later = origin.addingTimeInterval(60)
+        state.succeed(try CodexUsage.decode(second).toSnapshot(), now: later)
+        #expect(state.menuBarValue == "84%")
+        #expect(state.lastActivityAt == later)
+    }
+
     @Test @MainActor func secondaryUsageKeepsProviderHeadline() throws {
         let copilot = ServiceState(descriptor: .copilot)
         for remaining in [100, 20] {
@@ -113,6 +130,22 @@ struct UsageActivityTrackerTests {
         #expect(balance.lastActivityAt == origin)
         #expect(balance.menuBarValue == "¥110.00")
         #expect(balance.effectiveHeadline?.subtitle == "API balance available")
+    }
+
+    @Test @MainActor func deepSeekIgnoresTinyDropsBelowThreshold() {
+        let balance = ServiceState(descriptor: .deepseek)
+        func snapshot(cny: Double) -> UsageSnapshot {
+            DeepSeekUsage(isAvailable: true, balanceInfos: [
+                .init(currency: "CNY", totalBalance: cny, grantedBalance: 0, toppedUpBalance: cny),
+            ]).toSnapshot()
+        }
+        balance.succeed(snapshot(cny: 10.00), now: origin)
+        #expect(balance.lastActivityAt == nil)
+        balance.succeed(snapshot(cny: 9.97), now: origin.addingTimeInterval(60))
+        #expect(balance.lastActivityAt == nil)
+        let later = origin.addingTimeInterval(120)
+        balance.succeed(snapshot(cny: 9.92), now: later)
+        #expect(balance.lastActivityAt == later)
     }
 
     @Test func headlineMetricAndQuotaItemDeriveNumericValuesAndAvailability() {

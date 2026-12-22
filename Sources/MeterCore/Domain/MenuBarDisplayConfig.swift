@@ -83,6 +83,9 @@ public struct MenuBarDisplayConfig: Equatable, Sendable {
 }
 
 public enum MenuBarSlotResolver {
+    public static let recentWindow: TimeInterval = 30 * 60
+    public static let debounceInterval: TimeInterval = 60
+
     public static func resolve(
         config: MenuBarDisplayConfig,
         enabledServiceIDs: [ServiceID],
@@ -107,11 +110,11 @@ public enum MenuBarSlotResolver {
             assignments[index] = id
         }
 
-        // Keep a busy tool in place while background refreshes arrive out of order.
-        let recent = activityByService.filter { now.timeIntervalSince($0.value) < 30 * 60 }
-        let retained = previous.filter { id in
+        // Prevent same-cycle async refresh jitter while immediately displacing idle slots.
+        let recent = activityByService.filter { now.timeIntervalSince($0.value) < recentWindow }
+        let activeInCycle = previous.filter { id in
             guard let date = recent[id] else { return false }
-            return now.timeIntervalSince(date) < 3 * 60
+            return now.timeIntervalSince(date) < debounceInterval
         }
         let ranked = enabledServiceIDs.filter { recent[$0] != nil }.sorted {
             (recent[$0] ?? .distantPast) > (recent[$1] ?? .distantPast)
@@ -121,7 +124,7 @@ public enum MenuBarSlotResolver {
         let idle = previous.sorted {
             (activityByService[$0] ?? .distantPast) > (activityByService[$1] ?? .distantPast)
         }
-        for id in retained + ranked + idle + enabledServiceIDs {
+        for id in activeInCycle + ranked + idle + enabledServiceIDs {
             if selected.count == autoSlots.count { break }
             if enabledSet.contains(id), claimed.insert(id).inserted { selected.append(id) }
         }

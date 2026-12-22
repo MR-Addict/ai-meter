@@ -78,7 +78,7 @@ struct MenuBarSlotResolverTests {
         #expect(MenuBarDisplayConfig.load(from: invalidStore) == MenuBarDisplayConfig())
     }
 
-    @Test func singleAutoKeepsBusyServiceThenFollowsConsumption() {
+    @Test func singleAutoDebouncesWithinCycleThenFollowsConsumption() {
         let enabled: [ServiceID] = [.codex, .antigravity, .copilot]
         let config = MenuBarDisplayConfig(mode: .single, primarySlot: .auto)
         let recent = MenuBarSlotResolver.resolve(
@@ -103,8 +103,8 @@ struct MenuBarSlotResolverTests {
         )
         #expect(tie == [.codex])
 
-        let activity: [ServiceID: Date] = [.copilot: origin, .codex: origin.addingTimeInterval(60)]
-        for (seconds, expected) in [(179.0, ServiceID.copilot), (180.0, ServiceID.codex)] {
+        let activity: [ServiceID: Date] = [.copilot: origin, .codex: origin.addingTimeInterval(30)]
+        for (seconds, expected) in [(45.0, ServiceID.copilot), (59.0, ServiceID.copilot), (60.0, ServiceID.codex)] {
             let result = MenuBarSlotResolver.resolve(
                 config: config, enabledServiceIDs: enabled, previous: [.copilot],
                 activityByService: activity, now: origin.addingTimeInterval(seconds)
@@ -162,6 +162,18 @@ struct MenuBarSlotResolverTests {
             ], now: origin.addingTimeInterval(20)
         )
         #expect(twoActive == [.codex, .antigravity])
+
+        let displacedOlder = MenuBarSlotResolver.resolve(
+            config: config,
+            enabledServiceIDs: enabled,
+            previous: [.antigravity, .copilot],
+            activityByService: [
+                .antigravity: origin.addingTimeInterval(20),
+                .copilot: origin.addingTimeInterval(-30),
+                .codex: origin.addingTimeInterval(30),
+            ], now: origin.addingTimeInterval(30)
+        )
+        #expect(displacedOlder == [.antigravity, .codex])
 
         let oneActive = MenuBarSlotResolver.resolve(
             config: config,

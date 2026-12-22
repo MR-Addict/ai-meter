@@ -28,6 +28,7 @@ import Combine
     private var popoverIsOpen = false
 
     private static let displayedServicesKey = "menuBarDisplayedServices"
+    private static let activityByServiceKey = "serviceLastActivityAt"
     public static let disabledServicesDefaultsKey = "disabledServiceIDs"
 
     public init(
@@ -55,6 +56,7 @@ import Combine
                 .sink { [weak self] _ in self?.objectWillChange.send() }
                 .store(in: &cancellables)
         }
+        loadActivityTimestamps()
 
         allServices = self.registry.detectAll()
         resolvedMenuBarServiceIDs = (configStore.stringArray(forKey: Self.displayedServicesKey) ?? []).map { ServiceID($0) }
@@ -155,6 +157,29 @@ import Combine
         guard ids != resolvedMenuBarServiceIDs else { return }
         resolvedMenuBarServiceIDs = ids
         configStore.setStringArray(ids.map(\.rawValue), forKey: Self.displayedServicesKey)
+    }
+
+    private func loadActivityTimestamps() {
+        guard let raw = configStore.string(forKey: Self.activityByServiceKey),
+              let data = raw.data(using: .utf8),
+              let map = try? JSONDecoder().decode([String: TimeInterval].self, from: data) else {
+            return
+        }
+        for (id, epoch) in map {
+            states[ServiceID(id)]?.recordActivity(at: Date(timeIntervalSince1970: epoch))
+        }
+    }
+
+    private func saveActivityTimestamps() {
+        var map: [String: TimeInterval] = [:]
+        for (id, state) in states {
+            if let date = state.lastActivityAt {
+                map[id.rawValue] = date.timeIntervalSince1970
+            }
+        }
+        guard let data = try? JSONEncoder().encode(map),
+              let encoded = String(data: data, encoding: .utf8) else { return }
+        configStore.setString(encoded, forKey: Self.activityByServiceKey)
     }
 
     // MARK: - Discovery & Switching
@@ -293,7 +318,11 @@ import Combine
                       self.monitoredServiceIDs.contains(serviceID) else { return }
                 self.consecutiveFailures[serviceID] = 0
                 let completed = self.now()
+                let previousActivity = state.lastActivityAt
                 state.succeed(snapshot, now: completed)
+                if state.lastActivityAt != previousActivity {
+                    self.saveActivityTimestamps()
+                }
                 self.updateMenuBar()
                 self.reschedule(serviceID: serviceID, at: completed)
                 if self.refreshGenerations[serviceID] == generation {

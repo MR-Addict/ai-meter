@@ -70,9 +70,14 @@ import Combine
         retryAt = nil
     }
 
+    public func recordActivity(at date: Date) {
+        if let existing = lastActivityAt, date <= existing { return }
+        lastActivityAt = date
+    }
+
     public func succeed(_ value: UsageSnapshot, now: Date = Date()) {
         if let section = UsageActivityTracker.consumedSection(previous: snapshot, current: value) {
-            lastActivityAt = now
+            recordActivity(at: now)
             if descriptor.id == .antigravity { activeGroupID = section }
         } else if let activeGroupID, !value.sections.contains(where: { $0.id == activeGroupID && $0.summaryItem != nil }) {
             self.activeGroupID = nil

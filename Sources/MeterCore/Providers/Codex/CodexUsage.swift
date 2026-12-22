@@ -263,6 +263,7 @@ public struct CodexWindow: Decodable, Sendable {
         }
         return QuotaItem(
             id: id, title: label, remainingPercent: remaining,
+            numericValue: usedPercent.map { max(0, min(100, 100 - $0)) },
             resetPolicy: resetsAt.map { .at(Date(timeIntervalSince1970: $0)) } ?? .unavailable,
             window: kind, exhausted: usedPercent.map { $0 >= 100 }
         )
