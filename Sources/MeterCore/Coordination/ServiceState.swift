@@ -32,7 +32,7 @@ import Combine
 
     public func isRecentlyActive(at now: Date) -> Bool {
         guard let lastActivityAt else { return false }
-        return now.timeIntervalSince(lastActivityAt) < 5 * 60
+        return now.timeIntervalSince(lastActivityAt) < MenuBarSlotResolver.recentWindow
     }
 
     public var exhaustedWeekly: QuotaItem? {
