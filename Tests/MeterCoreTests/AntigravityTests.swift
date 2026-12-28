@@ -277,7 +277,7 @@ struct AntigravityProviderTests {
     @Test @MainActor func fetchesFromAgyCLISuccessfully() async throws {
         let runner = StubCommandRunner { exec, args in
             #expect(exec == "/opt/homebrew/bin/agy")
-            #expect(args == ["--print", "/usage", "--output-format", "json", "--print-timeout", "18s"])
+            #expect(args == ["usage", "--json"])
             return CommandOutput(
                 exitCode: 0,
                 stdout: Data(#"{"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.80}]}]}}}"#.utf8)
@@ -352,7 +352,7 @@ struct AntigravityProviderTests {
         #expect(snapshot1.planName == "Ultra")
 
         let unsupportedRunner = StubCommandRunner { _, _ in
-            CommandOutput(exitCode: 2, stdout: Data(), stderr: Data("unknown flag: --print".utf8))
+            CommandOutput(exitCode: 2, stdout: Data(), stderr: Data("unknown flag: --json".utf8))
         }
         let providerFallback = AntigravityProvider(
             locateExecutable: { "/opt/homebrew/bin/agy" },

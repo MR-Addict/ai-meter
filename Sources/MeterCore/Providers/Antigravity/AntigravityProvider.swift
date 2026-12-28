@@ -97,7 +97,7 @@ public extension ServiceDescriptor {
             do {
                 let output = try await session.run(
                     executable: executable,
-                    arguments: ["--print", "/usage", "--output-format", "json", "--print-timeout", "18s"]
+                    arguments: ["usage", "--json"]
                 )
                 if output.exitCode == 0 {
                     let parsed = try AntigravityUsage.decode(output.stdout, now: now())

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Parsed Google Antigravity quota payload from `agy --print /usage --output-format json`
+/// Parsed Google Antigravity quota payload from `agy usage --json`
 /// (`command.data.groups`) or an `agy` `statusLine` JSON snapshot.
 public struct AntigravityUsage: Equatable, Sendable {
     public struct ModelQuota: Equatable, Sendable {
@@ -204,7 +204,7 @@ public struct AntigravityUsage: Equatable, Sendable {
     }
 
     /// Decodes documented `agy` JSON formats:
-    /// 1. `agy --print /usage --output-format json` (`command.data.groups`)
+    /// 1. `agy usage --json` (`command.data.groups`)
     /// 2. `statusLine` JSON (`quota` map)
     /// 3. Per-model arrays (`models` / `model_limits` / `buckets` / `clientModelConfigs`)
     public static func decode(_ data: Data, now: Date = Date()) throws -> AntigravityUsage {
@@ -216,7 +216,7 @@ public struct AntigravityUsage: Equatable, Sendable {
         let planLabel = extractPlanLabel(from: payload) ?? extractPlanLabel(from: rootObject)
         let aiCredits = extractCredits(from: payload) ?? extractCredits(from: rootObject)
 
-        // 1. Hierarchical model groups (`agy --print /usage --output-format json` -> `command.data.groups`)
+        // 1. Hierarchical model groups (`agy usage --json` -> `command.data.groups`)
         if let rawGroups = payload["groups"] as? [[String: Any]] {
             let parsedGroups = parseGroups(rawGroups, now: now)
             return AntigravityUsage(planLabel: planLabel, aiCredits: aiCredits, groups: parsedGroups)
@@ -277,7 +277,7 @@ public struct AntigravityUsage: Equatable, Sendable {
             return object
         }
 
-        // Prioritize `command` -> `data` (`agy --print /usage --output-format json`)
+        // Prioritize `command` -> `data` (`agy usage --json`)
         // before generic `usage` (which is a token counter object in print-mode envelopes).
         let envelopeKeys = ["command", "data", "result", "userStatus", "payload", "usage"]
         for key in envelopeKeys {
