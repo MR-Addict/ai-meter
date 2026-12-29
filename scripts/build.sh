@@ -21,6 +21,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>AI Meter uses System Events to manage its Login Item in System Settings.</string>
 </dict></plist>
 PLIST
 codesign --force --sign - "$APP"

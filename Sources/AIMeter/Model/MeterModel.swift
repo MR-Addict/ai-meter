@@ -290,7 +290,12 @@ import Combine
                 : nil
         } catch {
             loginEnabled = platform.loginItemStatus() == .enabled
-            preferenceError = "Could not update Launch at Login. Check permissions for ~/Library/LaunchAgents."
+            let detail = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+            if detail.contains("-1743") || detail.lowercased().contains("not authorized") {
+                preferenceError = "Allow AI Meter to control System Events in System Settings → Privacy & Security → Automation."
+            } else {
+                preferenceError = "Could not update Launch at Login. Check System Settings → Privacy & Security → Automation."
+            }
         }
     }
 

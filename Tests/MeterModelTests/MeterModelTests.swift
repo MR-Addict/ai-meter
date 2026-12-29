@@ -567,16 +567,30 @@ struct MeterModelTests {
         #expect(model.activeServiceID == .antigravity)
     }
 
-    @Test func launchAtLoginAgentWritesAndRemovesPlist() throws {
+    @Test func launchAtLoginAgentSyncsLoginItemAndRemovesLegacyPlist() throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("ai-meter-launch-agent-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
+        let legacyPlist = tempDir.appendingPathComponent("local.ai-meter.test.plist")
+        try Data("legacy".utf8).write(to: legacyPlist)
+
         var cleanupCalls = 0
+        var items: [String: String] = [:]
         let agent = LaunchAtLoginAgent(
+            itemName: "AI Meter",
             label: "local.ai-meter.test",
             launchAgentsDirectory: tempDir,
             appBundlePath: { "/Users/test/Applications/AI Meter.app" },
+            isItemEnabled: { items[$0] != nil },
+            setItemEnabled: { name, path, enabled in
+                if enabled {
+                    items[name] = path
+                } else {
+                    items.removeValue(forKey: name)
+                }
+            },
             legacyCleanup: { cleanupCalls += 1 }
         )
 
@@ -584,19 +598,14 @@ struct MeterModelTests {
         let enabledStatus = try agent.setEnabled(true)
         #expect(enabledStatus == .enabled)
         #expect(agent.status() == .enabled)
+        #expect(items["AI Meter"] == "/Users/test/Applications/AI Meter.app")
         #expect(cleanupCalls == 1)
-
-        let data = try Data(contentsOf: agent.plistURL)
-        let plist = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
-        #expect(plist["Label"] as? String == "local.ai-meter.test")
-        #expect(plist["RunAtLoad"] as? Bool == true)
-        #expect(plist["LimitLoadToSessionType"] as? String == "Aqua")
-        #expect(plist["ProgramArguments"] as? [String] == ["/usr/bin/open", "-a", "/Users/test/Applications/AI Meter.app"])
+        #expect(!FileManager.default.fileExists(atPath: legacyPlist.path))
 
         let disabledStatus = try agent.setEnabled(false)
         #expect(disabledStatus == .disabled)
         #expect(agent.status() == .disabled)
-        #expect(!FileManager.default.fileExists(atPath: agent.plistURL.path))
+        #expect(items["AI Meter"] == nil)
         #expect(cleanupCalls == 2)
     }
 }
